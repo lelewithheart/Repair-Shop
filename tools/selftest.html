@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Repair Shop Selftest</title>
+  <style>
+    body { background: #14121c; color: #e8e4d8; font: 14px monospace; margin: 16px; }
+    .bad { color: #ff7a6b; }
+  </style>
+</head>
+<body>
+  <pre id="out">running</pre>
+  <script type="module">
+    import { runAll } from './selftest.mjs';
+    const out = document.getElementById('out');
+    try {
+      const { checks, failures, honestWins, sloppyWins, closing } = runAll();
+      out.textContent = `${checks - failures.length}/${checks} checks passed, perfect bot ${honestWins}, sloppy bot ${sloppyWins}, perfect closes around ${closing}\n${failures.join('\n')}`;
+      if (failures.length) out.className = 'bad';
+    } catch (error) {
+      out.textContent = `CRASH ${error.stack}`;
+      out.className = 'bad';
+    }
+  </script>
+</body>
+</html>
