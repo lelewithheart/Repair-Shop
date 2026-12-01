@@ -1,6 +1,6 @@
 // The start screen, shown over the empty shop.
 import { S } from '../data/strings.en.js';
-import { newWeek, resumeWeek, hasSave } from '../game.js';
+import { chooseDifficulty, resumeWeek, hasSave } from '../game.js';
 import { C, W, ui, centered, panel, paragraph, button, text } from '../ui.js';
 import { drawText } from '../render/font.js';
 import { drawRoomBack, drawCounter } from '../render/room.js';
@@ -22,9 +22,9 @@ export function drawTitle() {
 
     if (hasSave()) {
         if (button(W / 2 - 150, 204, 146, 20, S.resume, { align: 'center', color: C.good, sound: 'door' })) resumeWeek();
-        if (button(W / 2 + 4, 204, 146, 20, S.fresh, { align: 'center', sound: 'door' })) newWeek();
+        if (button(W / 2 + 4, 204, 146, 20, S.fresh, { align: 'center', sound: 'door' })) chooseDifficulty();
     } else if (button(W / 2 - 80, 204, 160, 20, S.start, { align: 'center', color: C.good, sound: 'door' })) {
-        newWeek();
+        chooseDifficulty();
     }
     text('M: sound', 78, 226, C.dim);
 }

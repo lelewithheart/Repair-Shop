@@ -2,11 +2,8 @@
 export const DAY_START = 9 * 60;
 export const DAY_END = 17 * 60;
 export const WEEK_DAYS = 5;
-export const CUSTOMERS_BY_DAY = [4, 5, 6, 6, 7];
-export const START_MONEY = 250;
 export const START_REP = 12;
 export const MAX_REP = 20;
-export const RENT = 1200;
 
 export const BENCH_FEE = 50;
 export const LABOUR_PER_MIN = 0.7;
@@ -23,7 +20,6 @@ export const SWITCH_JOB_MIN = 5;
 export const TAKE_MIN = 3;
 export const ZAP_MIN = 120;
 export const COFFEE_MIN = 30;
-export const PATIENCE_MIN = 50;
 export const RACK_SIZE = 3;
 export const TRAY_SIZE = 3;
 export const RUSH_TIP = 30;

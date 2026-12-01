@@ -287,6 +287,19 @@ export function applyFix(job, id, good = true) {
     return 'fix.installed';
 }
 
+// A dead-on-arrival part leaves its component broken again.
+const DEAD_PART = {
+    newfan: ['fan', 'dead'], newbat: ['cmos', 'flat'], newram: ['ram', 'dead'], newpsu: ['psu', 'dead'],
+    newssd: ['ssd', 'failing'], newgpu: ['gpu', 'dead'], newboard: ['board', 'caps'],
+};
+
+export function breakNewPart(job, id) {
+    const dead = DEAD_PART[id];
+    if (!dead) return;
+    job.device[dead[0]] = dead[1];
+    job.doa = (job.doa ?? 0) + 1;
+}
+
 const priceOf = (fixIds) => fixIds.reduce((sum, id) => {
     const fix = fixById(id);
     return sum + fix.min * LABOUR_PER_MIN + (fix.part ? partById(fix.part).cost * PART_MARKUP : 0);

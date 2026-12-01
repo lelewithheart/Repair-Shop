@@ -1,11 +1,12 @@
 // Entry point: canvas scaling, input and the frame loop.
-import { G } from './game.js';
+import { G, loadProfile } from './game.js';
 import { W, H, ui, beginFrame, endFrame } from './ui.js';
 import { toggleMute } from './audio.js';
 import { drawTitle } from './scenes/title.js';
 import { drawShop, updateShop } from './scenes/shop.js';
 import { drawDayEnd, drawWeekEnd } from './scenes/dayend.js';
 import { drawMorning } from './scenes/morning.js';
+import { drawDifficulty } from './scenes/difficulty.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -46,6 +47,7 @@ function step(dt) {
         updateShop(dt);
         drawShop(dt);
     }
+    if (G.scene === 'difficulty') drawDifficulty();
     if (G.scene === 'morning') drawMorning();
     if (G.scene === 'dayend') drawDayEnd();
     if (G.scene === 'weekend') drawWeekEnd();
@@ -62,5 +64,6 @@ if (location.hash === '#debug') {
     window.repairDebug = G;
     window.repairStep = step;
 }
+loadProfile();
 resize();
 requestAnimationFrame(frame);

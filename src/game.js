@@ -2,11 +2,12 @@
 import { S, personaText } from './data/strings.en.js';
 import { FAULTS } from './sim/faults.js';
 import { createWeek, beginDay, dueCustomer, dropImpatient, acceptJob, declineJob, settle, endDay, noMoreCustomers, isClosed } from './sim/week.js';
-import { DOUBLE_FROM_DAY } from './sim/rules.js';
+import { settingsFor, CUSTOM_DEFAULT } from './sim/difficulty.js';
 import { play } from './audio.js';
 import { startTutorial, showTip, advance } from './tutorial.js';
 
-const SAVE_KEY = 'repairshop_week3';
+const SAVE_KEY = 'repairshop_week4';
+const PROFILE_KEY = 'repairshop_profile';
 
 export const SPOTS = {
     door: { x: 30, y: 150 },
@@ -34,9 +35,11 @@ export const G = {
     player: { x: SPOTS.counter.x, y: SPOTS.counter.y, target: null, onArrive: null, step: 0, back: false },
     customer: null,
     seed: Date.now() | 0,
+    custom: { ...CUSTOM_DEFAULT },
+    profile: { seen: [], solved: [], tutorialDone: false },
 };
 
-export const groupOf = (job) => FAULTS[job.faults[0]].group;
+export const groupOf = (job) => job.lie ?? FAULTS[job.faults[0]].group;
 
 export const hasSave = () => {
     try {
@@ -59,6 +62,33 @@ function clearSave() {
         localStorage.removeItem(SAVE_KEY);
     } catch (error) {
         // Nothing to clear.
+    }
+}
+
+// What the player has learned survives from week to week: handbook entries, known faults, the tutorial.
+export function loadProfile() {
+    try {
+        const stored = JSON.parse(localStorage.getItem(PROFILE_KEY) ?? 'null');
+        if (stored) {
+            G.profile = { seen: stored.seen ?? [], solved: stored.solved ?? [], tutorialDone: Boolean(stored.tutorialDone) };
+            if (stored.custom) G.custom = { ...CUSTOM_DEFAULT, ...stored.custom };
+        }
+    } catch (error) {
+        // A fresh profile is fine.
+    }
+}
+
+export function saveProfile() {
+    const week = G.week;
+    if (week) {
+        G.profile.seen = [...new Set([...G.profile.seen, ...week.seen])];
+        G.profile.solved = [...new Set([...G.profile.solved, ...week.solved])];
+        G.profile.tutorialDone = G.profile.tutorialDone || week.tutorialDone;
+    }
+    try {
+        localStorage.setItem(PROFILE_KEY, JSON.stringify({ ...G.profile, custom: G.custom }));
+    } catch (error) {
+        // Not saved, the game still works.
     }
 }
 
@@ -97,23 +127,33 @@ export function updateWalker(actor, dt, speed) {
     actor.y += (dy / distance) * stride;
 }
 
-export function newWeek() {
+export function chooseDifficulty() {
+    G.scene = 'difficulty';
+    G.panel = null;
+}
+
+export function newWeek(difficulty = 'normal') {
     clearSave();
     G.seed = (G.seed + 1) | 0;
-    G.week = createWeek(G.seed);
+    G.week = createWeek(G.seed, settingsFor(difficulty, G.custom));
+    G.week.seen = [...G.profile.seen];
+    G.week.solved = [...G.profile.solved];
+    G.week.tutorialDone = G.profile.tutorialDone;
     beginDay(G.week);
-    startTutorial();
+    if (!G.week.tutorialDone) startTutorial();
+    saveProfile();
     openShop();
 }
 
 export function resumeWeek() {
     try {
         G.week = JSON.parse(localStorage.getItem(SAVE_KEY));
+        if (!G.week.settings) throw new Error('old save');
         G.week.job = G.week.rack[0] ?? null;
         G.scene = 'morning';
         showTip('day2');
     } catch (error) {
-        newWeek();
+        chooseDifficulty();
     }
 }
 
@@ -128,7 +168,7 @@ export function openShop() {
     G.player.y = SPOTS.counter.y;
     G.player.back = false;
     G.player.target = null;
-    if (G.week.dayNo >= DOUBLE_FROM_DAY) showTip('double');
+    if (G.week.settings.doubles && G.week.dayNo >= 2) showTip('double');
 }
 
 // Called on the shop floor: brings in whoever is waiting.
@@ -151,6 +191,7 @@ export function pollCustomers() {
 
 export function closeShop() {
     G.summary = endDay(G.week);
+    saveProfile();
     G.scene = 'dayend';
     G.panel = null;
 }

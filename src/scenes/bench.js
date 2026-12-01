@@ -1,9 +1,10 @@
 // The bench: the open machine, the monitor, the meter, the tray and your notes.
-import { S, lineText, personaText, answerOf } from '../data/strings.en.js';
+import { S, fill, lineText, personaText, answerOf } from '../data/strings.en.js';
 import { G, showToast } from '../game.js';
-import { runCheck, runFix, fixMinutes, hasPart, isClosed, needsSpare, checkLocked } from '../sim/week.js';
+import { runCheck, runFix, fixMinutes, hasPart, isClosed, needsSpare, checkLocked, useTip, tipAvailable } from '../sim/week.js';
+import { measureState, suspects } from '../sim/help.js';
 import { fixById, checkMinutes, checkById } from '../sim/rules.js';
-import { C, ui, rect, text, centered, panel, button, over, clickedIn, swallowClick, W } from '../ui.js';
+import { C, ui, rect, text, centered, panel, paragraph, button, over, clickedIn, swallowClick, W } from '../ui.js';
 import { wrap, LINE_H } from '../render/font.js';
 import { play } from '../audio.js';
 import { allowed, advance, tutorialActive, tutorialMenuRow } from '../tutorial.js';
@@ -181,9 +182,16 @@ function noteLines(job) {
     const out = [];
     job.answers.forEach((key) => wrap(`"${answerOf(job, key)}"`, 196).forEach((value) => out.push({ value, color: C.dim })));
     for (const result of job.notes) {
-        const stale = job.results[result.id] !== result || result.stale;
-        out.push({ value: `${S.checks[result.id]}${stale ? ` ${S.bench.old}` : ''}`, color: stale ? C.dim : C.gold });
-        result.lines.forEach((line) => wrap(lineText(line), 196).forEach((value) => out.push({ value, color: stale ? C.dim : C.text })));
+        const stale = !result.hint && (job.results[result.id] !== result || result.stale);
+        if (!result.hint) out.push({ value: `${S.checks[result.id]}${stale ? ` ${S.bench.old}` : ''}`, color: stale ? C.dim : C.gold });
+        if (result.hint) {
+            wrap(result.hint, 196).forEach((value) => out.push({ value, color: C.gold }));
+            continue;
+        }
+        result.lines.forEach((line) => {
+            const bad = !stale && G.week.settings.colors && measureState(line) === 'bad';
+            wrap(lineText(line), 196).forEach((value) => out.push({ value, color: stale ? C.dim : bad ? C.bad : C.text }));
+        });
     }
     return out;
 }
@@ -196,6 +204,38 @@ function drawNotes(job) {
         return;
     }
     lines.slice(-8).forEach((l, i) => text(l.value, 268, 139 + i * LINE_H, l.color));
+}
+
+function askTip() {
+    const week = G.week;
+    const hint = useTip(week);
+    if (!hint) return;
+    play('click');
+    let message = S.help.tipDone;
+    if (hint.kind === 'check') message = fill(S.help.tipCheck, { name: S.checks[hint.id] });
+    if (hint.kind === 'fix') message = fill(S.help.tipFix, { name: S.fixes[hint.id] });
+    week.job.notes.push({ id: 'hint', hint: message, lines: [] });
+    showToast(message, C.gold);
+}
+
+// Easy: the faults you already know that still fit everything you have seen.
+function drawSuspects(job) {
+    const week = G.week;
+    const x = 14;
+    const y = 24;
+    const width = 230;
+    panel(x, y, width, 166);
+    text(S.help.suspects, x + 6, y + 5, C.gold);
+    const list = suspects(job, week.solved);
+    let rowY = y + 18;
+    if (!week.solved.length) text(S.help.suspectsEmpty, x + 6, rowY, C.dim);
+    else if (!list.length) rowY += paragraph(S.help.suspectsNone, x + 6, rowY, width - 12, C.dim);
+    list.slice(0, 9).forEach((id) => {
+        text(`- ${S.faults[id]}`, x + 6, rowY, C.text);
+        rowY += 11;
+    });
+    const note = week.settings.doubles ? `${S.help.suspectsNote} ${S.help.suspectsDouble}` : S.help.suspectsNote;
+    paragraph(note, x + 6, y + 130, width - 12, C.gold);
 }
 
 function drawTray() {
@@ -312,6 +352,9 @@ export function drawBench() {
 
     if (button(262, 238, 46, 14, S.bench.book, { align: 'center', disabled: tutorialActive() })) G.panel = 'book';
     if (button(312, 238, 46, 14, S.bench.switchJob, { align: 'center', disabled: tutorialActive() || week.rack.length < 2 })) G.panel = 'picker';
+    if (tipAvailable(week) && button(362, 238, 46, 14, S.help.tip, { align: 'center', color: C.gold, disabled: tutorialActive() || isClosed(week) })) askTip();
+    if (week.settings.suspects && button(402, 116, 72, 14, S.help.suspects, { align: 'center', color: G.showSuspects ? C.gold : C.text, disabled: tutorialActive() })) G.showSuspects = !G.showSuspects;
+    if (G.showSuspects && week.settings.suspects && !G.menu) drawSuspects(job);
     if (button(412, 238, 62, 14, S.bench.back, { align: 'center', disabled: !allowed('back') })) {
         G.panel = null;
         G.menu = null;
@@ -321,7 +364,9 @@ export function drawBench() {
 
     if (G.panel === 'bench' && !G.mini) {
         if (G.menu) drawMenu();
-        else clickParts();
+        else if (G.showSuspects && week.settings.suspects) {
+            if (clickedIn(14, 24, 230, 166)) G.showSuspects = false;
+        } else clickParts();
     }
     swallowClick();
 }

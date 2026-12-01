@@ -10,7 +10,7 @@ import { play } from '../audio.js';
 export function drawMorning() {
     const week = G.week;
     rect(0, 0, W, H, C.ink);
-    centered(`${S.news.title}. ${S.days[week.dayNo - 1]}`, W / 2, 5, C.gold);
+    centered(`${S.news.title}. ${S.days[week.dayNo - 1]} (${S.difficulty.tag[week.settings.id]})`, W / 2, 5, C.gold);
     centered(`Cash €${week.money}`, W / 2, 16, C.text);
 
     panel(10, 28, 460, 42);

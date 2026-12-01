@@ -1,19 +1,24 @@
 // A working week: clock, money, stock, reputation, the job rack and next-morning consequences.
 import {
-    DAY_START, DAY_END, WEEK_DAYS, START_MONEY, START_REP, MAX_REP, START_STOCK, RENT, ADVICE_FEE, HANDOVER_MIN, ZAP_MIN, COFFEE_MIN,
-    INTAKE_MIN, QUESTION_MIN, SWITCH_JOB_MIN, TAKE_MIN, PATIENCE_MIN, TRAY_SIZE, RUSH_TIP, RUSH_FACTOR, RUSH_MIN, EXPOSE_CHANCE, EXPOSE_REP, FRAUD_LIMIT, FRAUD_FINE,
+    DAY_START, DAY_END, WEEK_DAYS, START_REP, MAX_REP, START_STOCK, ADVICE_FEE, HANDOVER_MIN, ZAP_MIN, COFFEE_MIN,
+    INTAKE_MIN, QUESTION_MIN, SWITCH_JOB_MIN, TAKE_MIN, TRAY_SIZE, RUSH_TIP, RUSH_FACTOR, RUSH_MIN, EXPOSE_CHANCE, EXPOSE_REP, FRAUD_LIMIT, FRAUD_FINE,
     SPARES, checkById, checkMinutes, fixById, partCost, rackSize, UPGRADES,
 } from './rules.js';
-import { readCheck, applyFix, isFixed, isUneconomic, quote, boots, dataLost } from './job.js';
+import { readCheck, applyFix, isFixed, isUneconomic, quote, boots, dataLost, breakNewPart } from './job.js';
+import { settingsFor, TIP_MINUTES, TIP_PRICE, DOA_CHANCE } from './difficulty.js';
+import { nextHint } from './help.js';
 import { generateDay } from './generate.js';
 import { nextRandom } from './rng.js';
 
-export function createWeek(seed) {
+export function createWeek(seed, settings = settingsFor('normal')) {
     return {
+        settings,
+        seen: [],
+        solved: [],
         rng: { seed },
         dayNo: 0,
         clock: DAY_START,
-        money: START_MONEY,
+        money: settings.startMoney,
         rep: START_REP,
         stock: { ...START_STOCK },
         tray: [],
@@ -71,7 +76,7 @@ function record(week, job, outcome, paid, repDelta) {
 export function dropImpatient(week) {
     const gone = [];
     let job = nextArrival(week);
-    while (job && week.clock - job.arrive > PATIENCE_MIN) {
+    while (job && week.clock - job.arrive > week.settings.patience) {
         gone.push(record(week, job, 'walked', 0, -1));
         week.index += 1;
         job = nextArrival(week);
@@ -114,7 +119,7 @@ export function beginDay(week) {
     week.waiting = { warranty: [], exposed: [] };
 
     const busy = [...returning, ...week.rack].map((job) => job.persona);
-    const fresh = generateDay(week.rng, week.dayNo, !week.tutorialDone, busy);
+    const fresh = generateDay(week.rng, week.dayNo, !week.tutorialDone, busy, week.settings);
     week.arrivals = [...returning, ...fresh];
 }
 
@@ -245,6 +250,8 @@ export function runFix(week, id, good = true) {
     }
     week.clock += id === 'openpsu' ? ZAP_MIN : fixMinutes(week, id);
     if (fix.part) week.tray.splice(week.tray.indexOf(fix.part), 1);
+    // Hard: now and then a brand-new part is dead on arrival. Only testing again reveals it.
+    if (fix.part && message === 'fix.installed' && week.settings.surprises && nextRandom(week.rng) < DOA_CHANCE) breakNewPart(job, id);
     job.screen = null;
     Object.values(job.results).forEach((r) => { r.stale = true; });
     return message;
@@ -290,6 +297,7 @@ export function settle(week, choice) {
     if (fixed && onTime && job.mods.includes('rush') && paid > 0) paid += RUSH_TIP;
     const entry = record(week, job, verdict.outcome, paid, rep);
     entry.fixed = fixed;
+    learn(week, job.faults, fixed);
     entry.late = !onTime;
     if (verdict.comeback && week.dayNo < WEEK_DAYS) {
         job.warranty = true;
@@ -305,6 +313,30 @@ export function settle(week, choice) {
     return entry;
 }
 
+// Faults you have seen go into the handbook, faults you have fixed into the suspect list.
+function learn(week, faults, fixed) {
+    for (const id of faults) {
+        if (!week.seen.includes(id)) week.seen.push(id);
+        if (fixed && !week.solved.includes(id)) week.solved.push(id);
+    }
+}
+
+export const tipAvailable = (week) => week.settings.tip !== 'off';
+
+export function tipCost(week) {
+    return week.settings.tip === 'time' ? { minutes: TIP_MINUTES, money: 0 } : { minutes: 0, money: TIP_PRICE };
+}
+
+// Asks uncle for a hint about the job on the bench. Costs time or money, depending on the difficulty.
+export function useTip(week) {
+    if (!tipAvailable(week) || !week.job || isClosed(week)) return null;
+    const cost = tipCost(week);
+    week.clock += cost.minutes;
+    week.money -= cost.money;
+    week.daySpent += cost.money;
+    return nextHint(week.job);
+}
+
 export function endDay(week) {
     while (week.index < week.arrivals.length) {
         record(week, week.arrivals[week.index], 'missed', 0, -1);
@@ -315,8 +347,8 @@ export function endDay(week) {
     const earned = week.ledger.reduce((sum, e) => sum + e.paid, 0);
     const summary = { earned, spent: week.daySpent, profit: earned - week.daySpent, money: week.money, rep: week.rep, dayNo: week.dayNo, rent: 0, onRack: week.rack.length };
     if (week.dayNo >= WEEK_DAYS) {
-        week.money -= RENT;
-        summary.rent = RENT;
+        week.money -= week.settings.rent;
+        summary.rent = week.settings.rent;
         summary.money = week.money;
         week.finished = true;
     }

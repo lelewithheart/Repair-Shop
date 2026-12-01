@@ -1,7 +1,7 @@
 // The guided first customer. Each step allows exactly one action and highlights where it is.
 // Later lessons appear once, as short notes when they first matter.
 import { S } from './data/strings.en.js';
-import { G } from './game.js';
+import { G, saveProfile } from './game.js';
 import { C, ui, panel, paragraph, rect, text, button, swallowClick } from './ui.js';
 
 const STEPS = [
@@ -52,6 +52,7 @@ export function advance(action) {
         if (T.step >= STEPS.length) {
             T.step = -1;
             G.week.tutorialDone = true;
+            saveProfile();
         }
     }
 }

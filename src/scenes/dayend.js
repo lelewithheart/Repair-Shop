@@ -1,6 +1,6 @@
 // The evening: money, reviews and what was really wrong. Then the end of the week.
 import { S, fill, personaText } from '../data/strings.en.js';
-import { G, nextDay, newWeek } from '../game.js';
+import { G, nextDay, chooseDifficulty } from '../game.js';
 import { stars, verdictKey } from '../sim/week.js';
 import { C, H, W, rect, text, centered, button } from '../ui.js';
 
@@ -52,5 +52,5 @@ export function drawWeekEnd() {
     centered(S.weekEnd.verdicts[key], W / 2, 104, key === 'broke' || key === 'crook' || key === 'doomed' ? C.bad : C.good);
     centered(fill(S.weekEnd.cash, { value: week.money }), W / 2, 128);
     centered(fill(S.weekEnd.rating, { value: stars(week.rep).toFixed(1) }), W / 2, 142);
-    if (button(W / 2 - 60, 176, 120, 18, S.weekEnd.again, { align: 'center', color: C.good })) newWeek();
+    if (button(W / 2 - 60, 176, 120, 18, S.weekEnd.again, { align: 'center', color: C.good })) chooseDifficulty();
 }

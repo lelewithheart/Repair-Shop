@@ -1,17 +1,17 @@
 // Logic test for the simulation. Works in Node (`node tools/selftest.mjs`) and in tools/selftest.html.
 import { S, complaintOf, answerOf } from '../src/data/strings.en.js';
 import { PERSONAS } from '../src/data/personas.js';
-import { CHECKS, FIXES, PARTS, UPGRADES, SPARES, RENT, FRAUD_FINE, DAY_END, DAY_START, fixById, checkById, RAILS, PASTE_SPEED, PASTE_MIN, PASTE_MAX, PASTE_LIMIT, pasteVerdict } from '../src/sim/rules.js';
+import { CHECKS, FIXES, PARTS, UPGRADES, SPARES, FRAUD_FINE, DAY_END, DAY_START, fixById, checkById, RAILS, PASTE_SPEED, PASTE_MIN, PASTE_MAX, PASTE_LIMIT, pasteVerdict } from '../src/sim/rules.js';
 import { FAULTS, FAULT_IDS } from '../src/sim/faults.js';
 import { createJob, readCheck, isFixed, quote, fullPrice, powerState, dataLost } from '../src/sim/job.js';
 import { generateDay } from '../src/sim/generate.js';
-import { createWeek, beginDay, acceptJob, runCheck, runFix, settle, endDay, takePart, rushOrder, buyPart, buyUpgrade, nextArrival, dueCustomer, dropImpatient, selectJob, waitForNext, isClosed, rackFull, returnPart } from '../src/sim/week.js';
+import { PRESETS, CUSTOM_DEFAULT, settingsFor, TIP_MINUTES, TIP_PRICE } from '../src/sim/difficulty.js';
+import { nextHint, suspects, measureState, faultActive } from '../src/sim/help.js';
+import { createWeek, beginDay, acceptJob, runCheck, runFix, settle, endDay, takePart, rushOrder, buyPart, buyUpgrade, nextArrival, dueCustomer, dropImpatient, selectJob, waitForNext, isClosed, rackFull, returnPart, useTip } from '../src/sim/week.js';
 
 const failures = [];
 let checks = 0;
-let honestWins = '';
-let sloppyWins = '';
-let closing = '';
+let balance = '';
 function check(condition, message) {
     checks += 1;
     if (!condition) failures.push(message);
@@ -243,7 +243,8 @@ function testGeneration() {
     check(first.tutorial && first.faults[0] === 'ramLoose' && first.persona === 'novak', 'tutorial job comes first');
 }
 
-// A bot that either knows the answer or wastes `extra` checks per job.
+// A bot that either knows the answer or wastes `extra` checks per job. It tests again after
+// repairs, so a dead-on-arrival part on Hard gets a second go.
 function botDay(week, extra) {
     const rng = { seed: week.dayNo * 13 + 7 };
     let guard = 0;
@@ -258,11 +259,14 @@ function botDay(week, extra) {
         if (j && !isClosed(week)) {
             selectJob(week, j);
             for (let i = 0; i < extra; i++) play(week, ['inspect_board', 'rear', 'inspect_cooler', 'stress'][(rng.seed + i) % 4]);
-            const steps = [...j.faults].sort((a, b) => (FAULTS[a].hidden ? 1 : 0) - (FAULTS[b].hidden ? 1 : 0)).flatMap((f) => FAULTS[f].solve);
-            for (const s of steps) {
-                if (s.startsWith('fix:') && j.done.includes(s.slice(4))) continue;
-                if (isClosed(week)) break;
-                play(week, s);
+            for (let round = 0; round < 2 && !isFixed(j) && !isClosed(week); round++) {
+                const active = j.faults.filter((f) => faultActive(j, f));
+                const steps = active.sort((a, b) => (FAULTS[a].hidden ? 1 : 0) - (FAULTS[b].hidden ? 1 : 0)).flatMap((f) => FAULTS[f].solve);
+                for (const s of steps) {
+                    if (round === 0 && s.startsWith('fix:') && j.done.includes(s.slice(4))) continue;
+                    if (isClosed(week)) break;
+                    play(week, s);
+                }
             }
             settle(week, isFixed(j) ? 'fair' : 'free');
             continue;
@@ -279,38 +283,115 @@ function botDay(week, extra) {
 
 const nextArrivalLeft = (week) => Boolean(nextArrival(week)) && !isClosed(week);
 
-function botWeek(seed, extra) {
-    const week = createWeek(seed);
+function botWeek(seed, extra, difficulty) {
+    const week = createWeek(seed, settingsFor(difficulty));
     week.tutorialDone = true;
-    let lastClose = 0;
     for (let day = 0; day < 5; day++) {
         beginDay(week);
         for (const part of PARTS) while (week.stock[part.id] < 1 && part.cost < 100 && week.money > 150) buyPart(week, part.id);
         botDay(week, extra);
-        lastClose = Math.max(lastClose, week.closeAt);
     }
-    return { week, lastClose };
+    return { week };
 }
 
 function testWeeks() {
-    const rounds = 60;
-    let wins = 0;
-    let sloppy = 0;
-    let latest = 0;
-    for (let seed = 1; seed <= rounds; seed++) {
-        const good = botWeek(seed * 97, 0);
-        check(good.week.finished, 'week ends after five days');
-        if (good.week.money >= 0) wins += 1;
-        latest += good.lastClose;
-        if (botWeek(seed * 97, 3).week.money >= 0) sloppy += 1;
+    const rounds = 40;
+    const wins = {};
+    for (const difficulty of ['easy', 'normal', 'hard']) {
+        let perfect = 0;
+        let sloppy = 0;
+        for (let seed = 1; seed <= rounds; seed++) {
+            const good = botWeek(seed * 97, 0, difficulty);
+            check(good.week.finished, 'week ends after five days');
+            if (good.week.money >= 0) perfect += 1;
+            if (botWeek(seed * 97, 3, difficulty).week.money >= 0) sloppy += 1;
+        }
+        wins[difficulty] = { perfect, sloppy };
     }
-    honestWins = `${wins}/${rounds}`;
-    sloppyWins = `${sloppy}/${rounds}`;
-    const average = latest / rounds;
-    closing = `${Math.floor(average / 60)}:${String(Math.round(average % 60)).padStart(2, '0')}`;
-    check(average > 14 * 60, `a perfect week should keep you busy past 14:00, got ${closing}`);
-    check(wins >= rounds * 0.7, `a perfect player should usually pay the ${RENT} rent, won ${wins}/${rounds}`);
-    check(sloppy < wins, 'wasting time must cost money');
+    balance = Object.entries(wins).map(([d, w]) => `${d} ${w.perfect}/${rounds} perfect, ${w.sloppy}/${rounds} sloppy`).join(' | ');
+    check(wins.easy.sloppy >= rounds * 0.7, `Easy: a sloppy player should usually make it (${balance})`);
+    check(wins.normal.perfect >= rounds * 0.7, `Normal: a perfect player should usually make it (${balance})`);
+    check(wins.normal.sloppy < wins.normal.perfect, 'Normal: wasting time must cost money');
+    check(wins.hard.perfect >= rounds * 0.2 && wins.hard.perfect <= rounds * 0.85, `Hard: a perfect player should only just make it (${balance})`);
+    check(wins.hard.sloppy < wins.hard.perfect, 'Hard: wasting time must cost money');
+}
+
+function testDifficultyRules() {
+    const easy = createWeek(4, settingsFor('easy'));
+    const hard = createWeek(4, settingsFor('hard'));
+    check(easy.money === PRESETS.easy.startMoney && hard.money === PRESETS.hard.startMoney, 'start money follows the difficulty');
+    let lies = 0;
+    let total = 0;
+    for (let seed = 0; seed < 200; seed++) {
+        for (let day = 1; day <= 5; day++) {
+            const easyJobs = generateDay({ seed: seed * 7 + day }, day, false, [], settingsFor('easy'));
+            check(easyJobs.length === PRESETS.easy.customers[day - 1], 'Easy customer count');
+            check(easyJobs.every((j) => j.faults.length <= 2 && !j.lie), 'Easy: honest customers');
+            check(easyJobs.every((j) => j.faults.length === 1 || j.mods.includes('meddled')), 'Easy: no double faults');
+            const hardJobs = generateDay({ seed: seed * 7 + day }, day, false, [], settingsFor('hard'));
+            hardJobs.forEach((j) => {
+                total += 1;
+                if (j.lie) {
+                    lies += 1;
+                    check(j.lie !== FAULTS[j.faults[0]].group, 'a lie names a different symptom');
+                }
+            });
+            const calm = generateDay({ seed: seed * 7 + day }, day, false, [], settingsFor('custom', { ...CUSTOM_DEFAULT, doubles: false, hardFaults: false, customers: 2 }));
+            check(calm.every((j) => j.faults.every((f) => FAULTS[f].tier <= 2)), 'Custom: hard faults off');
+            check(calm.every((j) => j.faults.length === 1 || j.mods.includes('meddled')), 'Custom: doubles off');
+        }
+    }
+    check(lies > total * 0.15 && lies < total * 0.35, `Hard: some customers lie (${lies}/${total})`);
+
+    const doa = benchWeek(['ramDead']);
+    doa.settings = settingsFor('hard');
+    let broken = 0;
+    for (let i = 0; i < 200; i++) {
+        doa.job.device.ram = 'dead';
+        doa.tray = ['ram'];
+        doa.clock = DAY_START;
+        runFix(doa, 'newram');
+        if (doa.job.device.ram === 'dead') broken += 1;
+    }
+    check(broken > 10 && broken < 60, `Hard: some new parts are dead on arrival (${broken}/200)`);
+
+    const easyTip = benchWeek(['ramLoose']);
+    easyTip.settings = settingsFor('easy');
+    const before = easyTip.clock;
+    check(useTip(easyTip)?.id === 'power' && easyTip.clock === before + TIP_MINUTES, 'Easy hint costs minutes');
+    const normalTip = benchWeek(['ramLoose']);
+    normalTip.settings = settingsFor('normal');
+    const cash = normalTip.money;
+    useTip(normalTip);
+    check(normalTip.money === cash - TIP_PRICE, 'Normal hint costs money');
+    const hardTip = benchWeek(['ramLoose']);
+    hardTip.settings = settingsFor('hard');
+    check(useTip(hardTip) === null, 'Hard has no hints');
+}
+
+function testHelp() {
+    for (const id of FAULT_IDS) {
+        const week = benchWeek([id]);
+        let guard = 0;
+        while (!isFixed(week.job) && guard++ < 20) {
+            const hint = nextHint(week.job);
+            if (hint.kind === 'done') break;
+            play(week, hint.kind === 'fix' ? `fix:${hint.id}` : hint.id);
+        }
+        check(isFixed(week.job), `following hints must fix ${id}`);
+        check(nextHint(week.job).kind === 'done', `hint must say done for ${id}`);
+
+        const firstFix = FAULTS[id].solve.findIndex((s) => s.startsWith('fix:'));
+        const fresh = benchWeek([id]);
+        FAULTS[id].solve.slice(0, firstFix).forEach((s) => play(fresh, s));
+        check(suspects(fresh.job, FAULT_IDS).includes(id), `suspects must include the real fault ${id}`);
+        check(!suspects(fresh.job, FAULT_IDS.filter((f) => f !== id)).includes(id), 'suspects only lists known faults');
+        check(suspects(fresh.job, FAULT_IDS).length <= 3, `the checks of ${id} should narrow it down: ${suspects(fresh.job, FAULT_IDS)}`);
+    }
+    check(measureState({ k: 'meter.rail', band: 'zero' }) === 'bad' && measureState({ k: 'meter.rail', band: 'ok' }) === 'ok', 'rail colours');
+    check(measureState({ k: 'look.ram_high', band: 'loose' }) === null, 'inspections stay uncoloured');
+    for (const id of FAULT_IDS) check(S.codex.entries[id]?.length === 3, `handbook entry for ${id}`);
+    for (const id of ['easy', 'normal', 'hard', 'custom']) check(S.difficulty.lines[id] && S.difficulty.names[id], `difficulty text ${id}`);
 }
 
 function testDayFlow() {
@@ -381,8 +462,8 @@ function testTexts() {
 export function runAll() {
     failures.length = 0;
     checks = 0;
-    [testGroupsLookAlike, testFaultsCanBeToldApart, testEveryFaultIsSolvable, testHiddenFaults, testDiagnosisSeparates, testShelfAndProcedures, testPasteWindow, testMoneyAndHonesty, testGeneration, testWeeks, testDayFlow, testSameSeed, testTexts].forEach((t) => t());
-    return { checks, failures: [...new Set(failures)], honestWins, sloppyWins, closing };
+    [testGroupsLookAlike, testFaultsCanBeToldApart, testEveryFaultIsSolvable, testHiddenFaults, testDiagnosisSeparates, testShelfAndProcedures, testPasteWindow, testMoneyAndHonesty, testGeneration, testWeeks, testDifficultyRules, testHelp, testDayFlow, testSameSeed, testTexts].forEach((t) => t());
+    return { checks, failures: [...new Set(failures)], balance };
 }
 
 if (typeof process !== 'undefined' && process.argv?.[1]?.endsWith('selftest.mjs')) {

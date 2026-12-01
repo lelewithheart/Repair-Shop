@@ -14,8 +14,8 @@
     import { runAll } from './selftest.mjs';
     const out = document.getElementById('out');
     try {
-      const { checks, failures, honestWins, sloppyWins, closing } = runAll();
-      out.textContent = `${checks - failures.length}/${checks} checks passed, perfect bot ${honestWins}, sloppy bot ${sloppyWins}, perfect closes around ${closing}\n${failures.join('\n')}`;
+      const { checks, failures, balance } = runAll();
+      out.textContent = `${checks - failures.length}/${checks} checks passed\n${balance}\n${failures.join('\n')}`;
       if (failures.length) out.className = 'bad';
     } catch (error) {
       out.textContent = `CRASH ${error.stack}`;
