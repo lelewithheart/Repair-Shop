@@ -427,6 +427,19 @@ export const S = {
         warranty: 'You charged for a repair that did not work, so it came back. Warranty work is free.',
         ok: 'GOT IT',
     },
+    pause: {
+        button: 'MENU',
+        title: 'PAUSED',
+        resume: 'RESUME',
+        soundOn: 'SOUND: ON',
+        soundOff: 'SOUND: OFF',
+        menu: 'MAIN MENU',
+        confirm: 'REALLY LEAVE?',
+        saved: 'Nothing is lost. Continue this week from the main menu.',
+        lost: 'Today is lost. You can continue from this morning.',
+        unsaved: 'This week is not saved yet. Leaving ends it.',
+    },
+
     difficulty: {
         title: 'HOW HARD SHOULD THE WEEK BE?',
         names: { easy: 'EASY', normal: 'NORMAL', hard: 'HARD', custom: 'CUSTOM' },

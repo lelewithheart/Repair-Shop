@@ -7,6 +7,7 @@ import { drawShop, updateShop } from './scenes/shop.js';
 import { drawDayEnd, drawWeekEnd } from './scenes/dayend.js';
 import { drawMorning } from './scenes/morning.js';
 import { drawDifficulty } from './scenes/difficulty.js';
+import { togglePause, menuButtonClicked, drawMenuButton, drawPause } from './scenes/pause.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -36,21 +37,32 @@ canvas.addEventListener('pointerdown', (event) => {
 ['pointerup', 'pointercancel', 'blur'].forEach((name) => window.addEventListener(name, () => { ui.pointerDown = false; }));
 window.addEventListener('keydown', (event) => {
     if (event.code === 'KeyM') toggleMute();
-    if (event.code === 'Escape' && G.menu) G.menu = null;
+    if (event.code !== 'Escape') return;
+    if (G.menu) G.menu = null;
+    else togglePause();
 });
 
 let last = performance.now();
 function step(dt) {
     beginFrame();
+    menuButtonClicked();
+    // While paused the scene is still drawn, but it gets no clicks and no time.
+    const click = ui.clicked;
+    if (G.paused) ui.clicked = false;
     if (G.scene === 'title') drawTitle();
     if (G.scene === 'shop') {
-        updateShop(dt);
+        if (!G.paused) updateShop(dt);
         drawShop(dt);
     }
     if (G.scene === 'difficulty') drawDifficulty();
     if (G.scene === 'morning') drawMorning();
     if (G.scene === 'dayend') drawDayEnd();
     if (G.scene === 'weekend') drawWeekEnd();
+    drawMenuButton();
+    if (G.paused) {
+        ui.clicked = click;
+        drawPause();
+    }
     endFrame(canvas);
 }
 

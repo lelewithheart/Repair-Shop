@@ -34,7 +34,7 @@ export function drawHud() {
     text(`€${week.money}`, 108, 4, C.gold);
     text(`${stars(week.rep).toFixed(1)}/5`, 156, 4, C.good);
     text(fill(S.hud.rack, { n: week.rack.length, max: rackSize(week.upgrades) }), 204, 4, C.dim);
-    if (dueCustomer(week) && !G.customer && Math.floor(performance.now() / 500) % 2 === 0) text(S.hud.bell, 370, 4, C.gold);
+    if (dueCustomer(week) && !G.customer && Math.floor(performance.now() / 500) % 2 === 0) text(S.hud.bell, 300, 4, C.gold);
 }
 
 function drawHint() {

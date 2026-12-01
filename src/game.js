@@ -4,7 +4,7 @@ import { FAULTS } from './sim/faults.js';
 import { createWeek, beginDay, dueCustomer, dropImpatient, acceptJob, declineJob, settle, endDay, noMoreCustomers, isClosed } from './sim/week.js';
 import { settingsFor, CUSTOM_DEFAULT } from './sim/difficulty.js';
 import { play } from './audio.js';
-import { startTutorial, showTip, advance } from './tutorial.js';
+import { startTutorial, showTip, advance, T } from './tutorial.js';
 
 const SAVE_KEY = 'repairshop_week4';
 const PROFILE_KEY = 'repairshop_profile';
@@ -125,6 +125,13 @@ export function updateWalker(actor, dt, speed) {
     }
     actor.x += (dx / distance) * stride;
     actor.y += (dy / distance) * stride;
+}
+
+// Back to the title screen. A saved week can be continued from its last morning.
+export function goToMainMenu() {
+    saveProfile();
+    T.step = -1;
+    Object.assign(G, { scene: 'title', paused: false, leaveAsked: false, panel: null, menu: null, mini: null, overlay: null, customer: null, tip: null, phase: 'idle', week: null });
 }
 
 export function chooseDifficulty() {

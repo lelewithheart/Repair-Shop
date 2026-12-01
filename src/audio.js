@@ -40,3 +40,5 @@ export function toggleMute() {
     muted = !muted;
     return muted;
 }
+
+export const isMuted = () => muted;

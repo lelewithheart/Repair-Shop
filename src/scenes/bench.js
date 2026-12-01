@@ -1,7 +1,7 @@
 // The bench: the open machine, the monitor, the meter, the tray and your notes.
 import { S, fill, lineText, personaText, answerOf } from '../data/strings.en.js';
 import { G, showToast } from '../game.js';
-import { runCheck, runFix, fixMinutes, hasPart, isClosed, needsSpare, checkLocked, useTip, tipAvailable } from '../sim/week.js';
+import { runCheck, runFix, fixMinutes, hasPart, isClosed, needsSpare, checkLocked, useTip, tipAvailable, dueCustomer } from '../sim/week.js';
 import { measureState, suspects } from '../sim/help.js';
 import { fixById, checkMinutes, checkById } from '../sim/rules.js';
 import { C, ui, rect, text, centered, panel, paragraph, button, over, clickedIn, swallowClick, W } from '../ui.js';
@@ -335,7 +335,7 @@ export function drawBench() {
     const job = week.job;
     rect(0, 16, W, 242, '#14121c');
     const info = personaText(job.persona);
-    text(`${info.name}, ${info.device}`.slice(0, 40), 256, 4, C.dim);
+    if (!dueCustomer(week)) text(`${info.name}, ${info.device}`.slice(0, 30), 256, 4, C.dim);
     drawMachine(job);
     drawScreen(job);
 
