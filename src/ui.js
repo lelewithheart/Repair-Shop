@@ -85,3 +85,42 @@ export function button(x, y, w, h, label, options = {}) {
 export function swallowClick() {
     ui.clicked = false;
 }
+
+// Glitchwerk community Discord: title screen and pause menu.
+export const DISCORD_URL = 'https://discord.gg/MHUwd22Ccr';
+const DISCORD_LOGO = typeof Path2D === 'function' ? new Path2D('M107.7 8.07A105.15 105.15 0 0 0 81.47 0a72.06 72.06 0 0 0-3.36 6.83 97.68 97.68 0 0 0-29.11 0A72.37 72.37 0 0 0 45.64 0a105.89 105.89 0 0 0-26.25 8.09C2.79 32.65-1.71 56.6.54 80.21a105.73 105.73 0 0 0 32.17 16.15 77.7 77.7 0 0 0 6.89-11.11 68.42 68.42 0 0 1-10.85-5.18c.91-.66 1.8-1.34 2.66-2a75.57 75.57 0 0 0 64.32 0c.87.71 1.76 1.39 2.66 2a68.68 68.68 0 0 1-10.87 5.19 77 77 0 0 0 6.89 11.1 105.25 105.25 0 0 0 32.19-16.14c2.64-27.38-4.51-51.11-18.9-72.15ZM42.45 65.69C36.18 65.69 31 60 31 53s5-12.74 11.43-12.74S54 46 53.89 53s-5.05 12.69-11.44 12.69Zm42.24 0C78.41 65.69 73.25 60 73.25 53s5-12.74 11.44-12.74S96.23 46 96.12 53s-5.04 12.69-11.43 12.69Z') : null;
+
+// Blurple button with the Discord logo. Opens the invite in a new tab; if the
+// browser blocks that, the label shows the link instead.
+let discordBlocked = false;
+export function discordButton(x, y, w, h, label = 'JOIN THE DISCORD') {
+    const hover = over(x, y, w, h);
+    if (hover) ui.hot = true;
+    rect(x - 1, y - 1, w + 2, h + 2, C.ink);
+    rect(x, y, w, h, hover ? '#8b93ff' : '#7983f5');
+    rect(x + 1, y + 1, w - 2, h - 2, hover ? '#6773ff' : '#5865f2');
+    const shown = discordBlocked ? 'discord.gg/MHUwd22Ccr' : label;
+    const logo = h - 8;
+    const total = (DISCORD_LOGO ? logo + 5 : 0) + textWidth(shown);
+    let tx = Math.round(x + (w - total) / 2);
+    if (DISCORD_LOGO) {
+        const s = logo / 96.36;
+        ui.ctx.save();
+        ui.ctx.translate(tx, y + 4);
+        ui.ctx.scale(s, s);
+        ui.ctx.fillStyle = '#ffffff';
+        ui.ctx.fill(DISCORD_LOGO);
+        ui.ctx.restore();
+        tx += Math.round(127.14 * s) + 5;
+    }
+    text(shown, tx, y + Math.floor((h - 8) / 2) + 1, '#ffffff');
+    if (hover && ui.clicked) {
+        ui.clicked = false;
+        play('click');
+        const win = window.open(DISCORD_URL, '_blank');
+        if (win) win.opener = null;
+        else discordBlocked = true;
+        return true;
+    }
+    return false;
+}

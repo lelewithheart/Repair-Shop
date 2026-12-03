@@ -2,7 +2,7 @@
 // Dialogue is assembled from parts, so each job sounds a little different.
 export const S = {
     title: 'REPAIR SHOP',
-    subtitle: 'prototype',
+    subtitle: 'a week behind the counter',
     intro: [
         'Your uncle left you his tiny PC repair shop, and a week to pay the rent.',
         'Customers come in all day. You cannot fix everything. Choose well.',

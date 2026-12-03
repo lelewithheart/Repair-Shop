@@ -2,7 +2,7 @@
 import { S } from '../data/strings.en.js';
 import { G, goToMainMenu, hasSave } from '../game.js';
 import { isMuted, toggleMute } from '../audio.js';
-import { C, H, W, ui, rect, centered, panel, paragraph, button } from '../ui.js';
+import { C, H, W, ui, rect, centered, panel, paragraph, button, discordButton } from '../ui.js';
 
 const PAUSE_SCENES = new Set(['shop', 'morning', 'dayend']);
 const MENU_BUTTON = { x: 444, y: 2, w: 34, h: 12 };
@@ -57,5 +57,6 @@ export function drawPause() {
         else G.leaveAsked = true;
     }
     if (G.leaveAsked) paragraph(warning(), x + 12, y + 100, width - 24, C.gold);
+    else discordButton(x + 20, y + 112, width - 40, 18);
     ui.clicked = false;
 }

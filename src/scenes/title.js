@@ -1,7 +1,7 @@
 // The start screen, shown over the empty shop.
 import { S } from '../data/strings.en.js';
 import { chooseDifficulty, resumeWeek, hasSave } from '../game.js';
-import { C, W, ui, centered, panel, paragraph, button, text } from '../ui.js';
+import { C, W, ui, centered, panel, paragraph, button, text, discordButton } from '../ui.js';
 import { drawText } from '../render/font.js';
 import { drawRoomBack, drawCounter } from '../render/room.js';
 
@@ -27,4 +27,5 @@ export function drawTitle() {
         chooseDifficulty();
     }
     text('M: sound', 78, 226, C.dim);
+    discordButton(W / 2 - 90, 243, 180, 20);
 }
