@@ -164,6 +164,10 @@ export function drawShop(dt) {
         drawTip();
         return;
     }
+    // A mini-game sits on top: the bench behind it must not see the click, and every panel
+    // swallows clicks at its end, so the click is held back here and handed to the mini-game.
+    const miniClick = G.mini ? ui.clicked : false;
+    if (G.mini) ui.clicked = false;
     if (G.phase === 'intake' || G.phase === 'reaction') drawDialog();
     drawStations();
     if (G.panel === 'bench') drawBench();
@@ -174,8 +178,10 @@ export function drawShop(dt) {
     else if (G.panel === 'book') drawBook();
     drawToast();
     drawTutorial();
-    if (G.mini) drawMini(dt);
-    else if (G.overlay === 'zap') drawZap();
+    if (G.mini) {
+        ui.clicked = miniClick;
+        drawMini(dt);
+    } else if (G.overlay === 'zap') drawZap();
     else if (G.phase === 'reaction' && !G.panel && ui.clicked) {
         swallowClick();
         leaveShop();
